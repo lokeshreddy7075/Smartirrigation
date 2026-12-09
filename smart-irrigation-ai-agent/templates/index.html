@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaMind AI — Smart Irrigation Agent Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">💧</div>
+        <div>
+          <h1>AquaMind AI</h1>
+          <p class="subtitle">Model-Based · Utility-Driven · Learning Smart Irrigation Agent (BTAM531 CIA-3)</p>
+        </div>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="pill" id="clockPill">Day 1 · 06:00</div>
+        <div class="pill weather-pill" id="weatherPill">Normal · 27.0°C · Rain 12%</div>
+      </div>
+
+      <div class="control-actions">
+        <button class="btn btn-primary" onclick="stepSim(1)">+1h Sense-Act</button>
+        <button class="btn btn-secondary" onclick="stepSim(6)">+6h Cycle</button>
+        <button class="btn btn-accent" onclick="stepSim(24)">+24h Simulate</button>
+        <button class="btn btn-ghost" onclick="resetSim()">Reset</button>
+      </div>
+    </header>
+
+    <!-- Weather Scenario Toolbar -->
+    <section class="scenario-bar">
+      <div class="scenario-label">Inject Meteorological Event (12h):</div>
+      <div class="scenario-buttons">
+        <button class="chip chip-normal" onclick="injectWeather('normal')">☀️ Normal Diurnal</button>
+        <button class="chip chip-heat" onclick="injectWeather('heatwave')">🔥 Heatwave (38°C+)</button>
+        <button class="chip chip-rain" onclick="injectWeather('monsoon')">🌧️ Monsoon Rain</button>
+        <button class="chip chip-drought" onclick="injectWeather('drought')">🏜️ Dry Drought</button>
+      </div>
+      <div class="env-readout" id="envReadout">
+        ET₀: -- mm/hr · Solar: -- W/m² · Humidity: --%
+      </div>
+    </section>
+
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Water Conserved vs. Fixed Timer</span>
+        <strong class="kpi-value text-emerald" id="kpiWaterSaved">--%</strong>
+        <span class="kpi-sub" id="kpiWaterSub">AI: 0 L vs Timer: 0 L</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Mean Crop Health Index</span>
+        <strong class="kpi-value text-sky" id="kpiHealth">--%</strong>
+        <span class="kpi-sub" id="kpiHealthSub">Timer: --% · Stress hrs: 0 vs 0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">ML Moisture Forecaster</span>
+        <strong class="kpi-value text-amber" id="kpiMlR2">R² --</strong>
+        <span class="kpi-sub" id="kpiMlSub">RandomForest · MAE: --%/hr</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Online Learning Calibration</span>
+        <strong class="kpi-value text-violet" id="kpiCalib">0 updates</strong>
+        <span class="kpi-sub" id="kpiEnergySub">Total Pump Energy: 0.00 kWh</span>
+      </div>
+    </section>
+
+    <!-- Main Content Grid: Zones + XAI Inspector -->
+    <section class="main-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Multi-Zone Agricultural Field</h2>
+          <span class="panel-hint">Click any zone to inspect Fuzzy Rules, Utility Scores &amp; Trajectory</span>
+        </div>
+        <div class="zones-grid" id="zonesGrid"></div>
+      </div>
+
+      <div class="panel xai-panel">
+        <div class="panel-header">
+          <h2>Explainable AI (XAI) Reasoning Trace</h2>
+          <span class="badge badge-info" id="xaiZoneBadge">Zone A</span>
+        </div>
+
+        <div class="xai-summary" id="xaiSummary">
+          Select a zone or step the simulation to view the AI decision trace.
+        </div>
+
+        <div class="xai-metrics-row" id="xaiMetricsRow"></div>
+
+        <h3 class="subhead">Fired Mamdani Fuzzy Rules</h3>
+        <div class="rules-list" id="firedRulesList"></div>
+
+        <h3 class="subhead">Multi-Objective Utility Evaluation (All Actions)</h3>
+        <div class="table-wrap">
+          <table class="utility-table">
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Water</th>
+                <th>Exp. 1h</th>
+                <th>Health</th>
+                <th>Water Pen.</th>
+                <th>Total U(a)</th>
+              </tr>
+            </thead>
+            <tbody id="utilityTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trajectory Chart + What-If Simulator -->
+    <section class="lower-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Moisture Trajectory: AI Agent vs. Fixed Timer</h2>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-ai"></i> AI Agent</span>
+            <span class="legend-item"><i class="dot dot-base"></i> Fixed Timer</span>
+            <span class="legend-item"><i class="dot dot-opt"></i> Optimal Band</span>
+          </div>
+        </div>
+        <div class="chart-container" id="trajectoryChart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Interactive "What-If" Sensor Evaluator</h2>
+          <span class="panel-hint">Test custom field conditions in real time</span>
+        </div>
+        <div class="whatif-form">
+          <div class="form-row-3">
+            <label>Crop
+              <select id="wiCrop">
+                {% for c in crops %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Growth Stage
+              <select id="wiStage">
+                {% for s in stages %}<option value="{{ s }}" {% if s == 'flowering' %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Soil Type
+              <select id="wiSoil">
+                {% for sl in soils %}<option value="{{ sl }}">{{ sl }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+
+          <div class="sliders-grid">
+            <label>Soil Moisture: <strong id="valMoisture">36%</strong>
+              <input type="range" id="wiMoisture" min="12" max="90" value="36" oninput="updateWhatIfLabels()" />
+            </label>
+            <label>Air Temp: <strong id="valTemp">33°C</strong>
+              <input type="range" id="wiTemp" min="12" max="45" value="33" oninput="updateWhatIfLabels()" />
+            </label>
+            <label>Humidity: <strong id="valHum">38%</strong>
+              <input type="range" id="wiHum" min="15" max="95" value="38" oninput="updateWhatIfLabels()" />
+            </label>
+            <label>Solar Radiation: <strong id="valSolar">720 W/m²</strong>
+              <input type="range" id="wiSolar" min="0" max="950" step="25" value="720" oninput="updateWhatIfLabels()" />
+            </label>
+            <label>Rain Forecast Prob: <strong id="valRain">15%</strong>
+              <input type="range" id="wiRain" min="0" max="95" step="5" value="15" oninput="updateWhatIfLabels()" />
+            </label>
+          </div>
+
+          <button class="btn btn-primary full-btn" onclick="evaluateWhatIf()">Evaluate AI Agent Decision</button>
+
+          <div class="whatif-result" id="whatIfResult">
+            Adjust sliders and click <strong>Evaluate AI Agent Decision</strong> to test the agent.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: PEAS Spec + ML Feature Importances + Decision Log -->
+    <section class="bottom-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>AI Agent PEAS Architecture &amp; ML Features</h2>
+        </div>
+        <div class="peas-grid" id="peasGrid"></div>
+        <h3 class="subhead">Random Forest Feature Importance</h3>
+        <div class="feat-bars" id="featureBars"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Autonomous Decision Audit Log</h2>
+          <span class="panel-hint">Most recent Sense-Think-Act events</span>
+        </div>
+        <div class="log-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Zone</th>
+                <th>Action</th>
+                <th>Urgency</th>
+                <th>ML Δ1h</th>
+                <th>Rain</th>
+              </tr>
+            </thead>
+            <tbody id="decisionLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Model artifacts (re-generated automatically on startup if missing)
+models/*.joblib
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
